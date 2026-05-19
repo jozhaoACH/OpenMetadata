@@ -59,8 +59,15 @@ def get_connection_url(connection: Union[AzureSQLConnection, MssqlConnection]) -
         ):
             connection_string += f"Pwd={connection.password.get_secret_value()};"
 
+        authentication = connection.authenticationMode.authentication.value
+        if (
+            connection.authenticationMode.authentication
+            == Authentication.ActiveDirectoryIntegrated
+        ):
+            authentication = "ActiveDirectoryMsi"
+
         connection_string += f"Encrypt={'yes' if connection.authenticationMode.encrypt else 'no'};TrustServerCertificate={'yes' if connection.authenticationMode.trustServerCertificate else 'no'};"
-        connection_string += f"Connection Timeout={connection.authenticationMode.connectionTimeout or 30};Authentication={connection.authenticationMode.authentication.value};"
+        connection_string += f"Connection Timeout={connection.authenticationMode.connectionTimeout or 30};Authentication={authentication};"
 
         connection_url = URL.create(
             "mssql+pyodbc", query={"odbc_connect": connection_string}
