@@ -70,11 +70,6 @@ RUN if [ $(uname -m) = "x86_64" ]; \
   && apt install ibm-iaccess; \
   fi
 
-WORKDIR ingestion/
-
-# Required for Airflow DockerOperator, as we need to run the workflows from a `python main.py` command in the container.
-COPY ingestion/operators/docker/*.py .
-
 # Create a non-root user with a writable home directory.
 # When the container runs with securityContext runAsUser: 1000 but no
 # /etc/passwd entry for that UID, Python disables user site-packages.
@@ -83,7 +78,16 @@ COPY ingestion/operators/docker/*.py .
 # system. Creating the user ensures Python recognises UID 1000 and
 # enables the standard ~/.local install path.
 RUN groupadd -g 1000 openmetadata && useradd -m -u 1000 -g 1000 openmetadata
-RUN chown -R openmetadata:openmetadata /ingestion
+
+# Copy the entire ingestion directory to a safe place for installation
+COPY ingestion/ /home/openmetadata/ingestion/
+
+WORKDIR /ingestion
+
+# Required for Airflow DockerOperator, as we need to run the workflows from a `python main.py` command in the container.
+COPY ingestion/operators/docker/*.py .
+
+RUN chown -R openmetadata:openmetadata /home/openmetadata/ingestion /ingestion
 ENV HOME=/home/openmetadata
 ENV PATH="/home/openmetadata/.local/bin:${PATH}"
 USER openmetadata
@@ -101,14 +105,13 @@ RUN pip install --upgrade pip "setuptools<81"
 RUN pip install --no-build-isolation "cx_Oracle>=8.3.0,<9"
 
 ARG INGESTION_DEPENDENCY="all"
-ARG RI_VERSION="1.12.6.4"
-RUN pip install "openmetadata-ingestion[airflow]~=${RI_VERSION}"
-RUN pip install "openmetadata-ingestion[${INGESTION_DEPENDENCY}]~=${RI_VERSION}"
+RUN pip install "/home/openmetadata/ingestion[airflow]"
+RUN pip install "/home/openmetadata/ingestion[${INGESTION_DEPENDENCY}]"
 
 
 # Temporary workaround for https://github.com/open-metadata/OpenMetadata/issues/9593
 RUN [ $(uname -m) = "x86_64" ] \
-  && pip install "openmetadata-ingestion[db2]~=${RI_VERSION}" \
+  && pip install "/home/openmetadata/ingestion[db2]" \
   || echo "DB2 not supported on ARM architectures."
 
 # Uninstalling psycopg2-binary and installing psycopg2 instead
