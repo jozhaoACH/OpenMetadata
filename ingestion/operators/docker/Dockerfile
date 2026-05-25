@@ -85,7 +85,7 @@ COPY ingestion/ /home/openmetadata/ingestion/
 WORKDIR /ingestion
 
 # Required for Airflow DockerOperator, as we need to run the workflows from a `python main.py` command in the container.
-COPY ingestion/operators/docker/*.py .
+COPY ingestion/operators/docker/*.py ./
 
 RUN chown -R openmetadata:openmetadata /home/openmetadata/ingestion /ingestion
 ENV HOME=/home/openmetadata
